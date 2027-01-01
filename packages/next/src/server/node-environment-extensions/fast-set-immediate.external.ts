@@ -52,14 +52,19 @@ const originalSetImmediatePromisify: (typeof setImmediate)['__promisify__'] =
   typeof originalSetImmediate === 'function'
     ? // @ts-expect-error: the types for `promisify.custom` are strange
       originalSetImmediate[promisify.custom]
-    : // if setImmediate is not defined, we must be in the edge runtime,
-      // and won't ever enable the patch, so this can be a dummy value
+    : // if setImmediate is not defined, we won't ever enable the patch,
+      // so this can be a dummy value
       undefined!
 
 function install() {
   if (process.env.NEXT_RUNTIME === 'edge') {
     // Nothing to patch. The exported functions all error if used in the edge runtime,
     // so we're not going to violate any assumptions by not patching.
+    return
+  } else if (typeof originalSetImmediate !== 'function') {
+    // Some environments have no global `setImmediate`, such as jsdom in Jest.
+    // The patched functions call the original one, and we'd also put them on
+    // `node:timers`, which other code outside of the environment shares.
     return
   } else {
     debug?.('installing fast setImmediate patch')
